@@ -24,6 +24,7 @@
     <a href="#precos">Preços</a>
     <a href="#instagram">Instagram</a>
     <a href="#contato">Contato</a>
+    <a class="menu-equipe" href="#equipe">Equipe</a>
     <a class="menu-cta" href="#agendar">Agendar</a>
   </div>
 </nav>
@@ -161,20 +162,25 @@
 <main id="agendar">
   <div class="agenda-titulo">
     <h2 class="titulo">Agende seu horário</h2>
-    <p class="sub">Escolha o salão, os serviços, o dia e o horário. A confirmação é feita pela Márcia no WhatsApp.</p>
+    <p class="sub">Escolha o salão, a agenda da Márcia ou da Fran, os serviços, o dia e o horário. A confirmação é feita pela Márcia no WhatsApp.</p>
   </div>
   <section class="card">
     <div class="step"><b>1</b><h2>Escolha o salão</h2></div>
     <div class="unidades" id="unidades"></div>
   </section>
   <section class="card">
-    <div class="step"><b>2</b><h2>Escolha os serviços</h2></div>
+    <div class="step"><b>2</b><h2>Escolha a agenda</h2></div>
+    <p class="dica">Cada profissional tem o seu próprio calendário.</p>
+    <div class="unidades" id="profissionais"></div>
+  </section>
+  <section class="card">
+    <div class="step"><b>3</b><h2>Escolha os serviços</h2></div>
     <p class="dica">Você pode selecionar mais de um serviço. Valores "a partir de" podem variar conforme o cabelo.</p>
     <div id="servicos"></div>
   </section>
   <div class="dois">
     <section class="card">
-      <div class="step"><b>3</b><h2>Escolha o dia</h2></div>
+      <div class="step"><b>4</b><h2>Escolha o dia</h2></div>
       <div class="cal-head">
         <button class="nav" id="ant" aria-label="Mês anterior">‹</button>
         <h3 id="mes"></h3>
@@ -183,14 +189,14 @@
       <div class="grid" id="cal"></div>
     </section>
     <section class="card">
-      <div class="step"><b>4</b><h2>Escolha o horário</h2></div>
+      <div class="step"><b>5</b><h2>Escolha o horário</h2></div>
       <div class="horas" id="horas"><div class="vazio">Selecione um dia no calendário.</div></div>
     </section>
   </div>
   <section class="card">
-    <div class="step"><b>5</b><h2>Seus dados e confirmação</h2></div>
+    <div class="step"><b>6</b><h2>Seus dados e confirmação</h2></div>
     <div class="campo"><label for="nome">Seu nome</label><input id="nome" placeholder="Ex.: Maria Silva" autocomplete="name"></div>
-    <div class="resumo" id="resumo">Selecione salão, serviços, dia e horário para ver o resumo.</div>
+    <div class="resumo" id="resumo">Selecione salão, agenda, serviços, dia e horário para ver o resumo.</div>
     <button type="button" class="zap" id="zap" aria-disabled="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.1c-.2.6-1.300 1.200-1.800 1.200-.5.1-1 .2-3.300-.7-2.800-1.100-4.600-4-4.700-4.200-.1-.2-1.100-1.500-1.100-2.800s.7-2 1-2.300c.2-.3.500-.3.700-.3h.5c.2 0 .4 0 .6.500l.8 2c.1.200.1.300 0 .5l-.4.600c-.1.200-.3.300-.1.600.2.300.8 1.300 1.700 2.100 1.100 1 2.100 1.300 2.400 1.500.3.100.5.100.6-.1l.9-1.100c.2-.3.400-.2.700-.1l1.900.9c.3.100.5.200.5.300.1.200.1.800-.1 1.400Z"/></svg>
       Agendar pelo WhatsApp
@@ -204,7 +210,8 @@
   Atendimento: Brasilândia das 8h às 20h · Limão das 8h às 18h<br>
   WhatsApp (11) 95913-7469 · Instagram @studios_marciasilva · <a class="link" href="https://chat.whatsapp.com/BIF4aBcmen29HmjNlx2Gg4" target="_blank" rel="noopener">Grupo do WhatsApp</a><br>
   Salão da Brasilândia: Rua Rômulo Naldi, 170c · CEP 02873-250 · São Paulo<br>
-  Salão do Limão: Rua Carolina Soares, 376 · Vila Diva · São Paulo
+  Salão do Limão: Rua Carolina Soares, 376 · Vila Diva · São Paulo<br>
+  <a class="link" href="#equipe">Área da equipe</a>
 </footer>
 
 <div class="barra-cel" aria-label="Atalhos">
@@ -225,6 +232,17 @@
   </div>
 </div>
 
+<section class="painel" id="painel">
+  <div class="wrap">
+    <p><a class="link" href="#inicio">← Voltar ao site</a></p>
+    <h2 class="titulo">Painel da equipe</h2>
+    <p class="sub">Confirme os pedidos de agendamento. O horário confirmado fica indisponível no site.</p>
+    <div id="painel-conteudo"></div>
+  </div>
+</section>
+
+<script src="firebase-config.js"></script>
 <script src="script.js"></script>
+<script src="equipe.js"></script>
 </body>
 </html>

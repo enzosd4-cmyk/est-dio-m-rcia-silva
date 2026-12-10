@@ -1,7 +1,7 @@
 /* Service worker: deixa o site abrir rápido e funcionar mesmo com internet fraca */
-var VERSAO = "ms-v2";
+var VERSAO = "ms-v5";
 var ARQUIVOS = [
-  "./", "./index.html", "./style.css", "./script.js", "./manifest.json",
+  "./", "./index.html", "./style.css", "./script.js", "./equipe.js", "./firebase-config.js", "./manifest.json",
   "./icones/icone-192.png", "./icones/icone-512.png",
   "./midia/logo.png", "./midia/cabelo.jpg", "./midia/pes.jpg", "./midia/perfil.jpg",
   "./midia/poster-video1.jpg", "./midia/poster-video2.jpg"
@@ -21,7 +21,8 @@ self.addEventListener("activate", function(e){
 
 self.addEventListener("fetch", function(e){
   var req = e.request;
-  if(req.method !== "GET" || req.url.indexOf(".mp4") > -1) return;   // vídeos vêm direto da rede
+  if(req.method !== "GET" || req.url.indexOf(".mp4") > -1) return;
+  if(new URL(req.url).origin !== location.origin) return;   // Firebase e outros sites não passam pelo cache   // vídeos vêm direto da rede
   e.respondWith(
     fetch(req).then(function(res){
       var copia = res.clone();

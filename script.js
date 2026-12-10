@@ -9,8 +9,15 @@ var DIAS_FECHADOS = [0];                 // 0 = domingo, 6 = sábado. Ex.: [0] f
 // Salões de atendimento. Deixe "endereco" vazio ("") para não mostrar endereço.
 // "inicio" e "fim" = horário de atendimento do salão (se omitidos, valem HORA_INICIO e HORA_FIM acima).
 var UNIDADES = [
-  { nome: "Salão da Brasilândia", endereco: "Rua Rômulo Naldi, 170c — CEP 02873-250" },
-  { nome: "Salão do Limão",       endereco: "Rua Carolina Soares, 376 — Vila Diva", inicio: 8, fim: 18 }
+  { id: "brasilandia", nome: "Salão da Brasilândia", endereco: "Rua Rômulo Naldi, 170c — CEP 02873-250" },
+  { id: "limao",       nome: "Salão do Limão",       endereco: "Rua Carolina Soares, 376 — Vila Diva", inicio: 8, fim: 18 }
+];
+
+// Agendas (profissionais). Cada uma tem o seu calendário.
+// Opcional: "diasFechados" (0 = domingo ... 6 = sábado), "inicio" e "fim" (horas). Se omitidos, valem os do salão.
+var PROFISSIONAIS = [
+  { id: "marcia", nome: "Márcia", diasFechados: [0] },
+  { id: "fran",   nome: "Fran",   diasFechados: [0] }
 ];
 
 // Tabela de preços. "min: true" = "a partir de"
@@ -48,7 +55,7 @@ if(TODOS_A_PARTIR){ CATEGORIAS.forEach(function(c){ c.itens.forEach(function(i){
 
 var hoje = new Date(); hoje.setHours(0,0,0,0);
 var mesAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-var sel = {unidade:null, servicos:[], dia:null, hora:null};
+var sel = {unidade:null, prof:null, servicos:[], dia:null, hora:null};
 var MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 var DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
 var $ = function(id){return document.getElementById(id)};
@@ -56,8 +63,26 @@ var pad = function(n){return (n<10?"0":"")+n};
 var reais = function(v){return "R$ " + v.toFixed(2).replace(".", ",")};
 var precoTexto = function(s){return (s.min ? "a partir de " : "") + reais(s.preco)};
 
+/* Horários confirmados pela equipe (preenchido pelo equipe.js). Chave: agenda + dia + hora */
+var OCUPADOS = {};
+function chaveSlot(profId, dia, txt){
+  return profId + "_" + dia.getFullYear() + pad(dia.getMonth()+1) + pad(dia.getDate()) + "_" + txt.replace(":", "");
+}
+function aoMudarOcupados(){
+  if(sel.hora && sel.dia && sel.prof && OCUPADOS[chaveSlot(sel.prof.id, sel.dia, sel.hora)]) sel.hora = null;
+  desenharHoras(); atualizar();
+}
+
 function inicioDe(u){return u && u.inicio != null ? u.inicio : HORA_INICIO}
 function fimDe(u){return u && u.fim != null ? u.fim : HORA_FIM}
+function diasFechadosAtual(){return sel.prof && sel.prof.diasFechados ? sel.prof.diasFechados : DIAS_FECHADOS}
+function inicioAtual(){var i = inicioDe(sel.unidade); if(sel.prof && sel.prof.inicio != null) i = Math.max(i, sel.prof.inicio); return i}
+function fimAtual(){var f = fimDe(sel.unidade); if(sel.prof && sel.prof.fim != null) f = Math.min(f, sel.prof.fim); return f}
+var DIAS_CURTO = ["dom","seg","ter","qua","qui","sex","sáb"];
+function diasAbertosTexto(fechados){
+  var ab = []; for(var i=0;i<7;i++) if(fechados.indexOf(i) < 0) ab.push(DIAS_CURTO[i]);
+  return ab.length===7 ? "Todos os dias" : ab.join(", ");
+}
 function unidadeTexto(u){return u.nome + (u.endereco ? " — " + u.endereco : "")}
 
 function criarUnidades(){
@@ -72,16 +97,45 @@ function criarUnidades(){
     b.children[2].textContent = "Atendimento das " + inicioDe(u) + "h às " + fimDe(u) + "h";
     b.onclick = function(){
       sel.unidade = u;
-      if(sel.hora){
-        var mh = parseInt(sel.hora.slice(0,2),10)*60 + parseInt(sel.hora.slice(3),10);
-        if(mh < inicioDe(u)*60 || mh >= fimDe(u)*60) sel.hora = null;
-      }
-      desenharHoras();
-      Array.prototype.forEach.call(box.children, function(c){
-        var on = c===b;
-        c.classList.toggle("on", on);
-        c.setAttribute("aria-pressed", on ? "true" : "false");
-      });
+      marcar(box, b);
+      revalidar();
+      atualizar();
+    };
+    box.appendChild(b);
+  });
+}
+
+function marcar(box, b){
+  Array.prototype.forEach.call(box.children, function(c){
+    var on = c===b;
+    c.classList.toggle("on", on);
+    c.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
+/* Depois de trocar salão ou agenda: confere se o dia e o horário escolhidos ainda são válidos */
+function revalidar(){
+  if(sel.dia && diasFechadosAtual().indexOf(sel.dia.getDay()) > -1){ sel.dia = null; sel.hora = null; }
+  if(sel.hora){
+    var mh = parseInt(sel.hora.slice(0,2),10)*60 + parseInt(sel.hora.slice(3),10);
+    if(mh < inicioAtual()*60 || mh >= fimAtual()*60) sel.hora = null;
+  }
+  desenharCalendario(); desenharHoras();
+}
+
+function criarProfissionais(){
+  var box = $("profissionais");
+  PROFISSIONAIS.forEach(function(p){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "unid";
+    b.setAttribute("aria-pressed", "false");
+    b.innerHTML = "<b></b><span></span>";
+    b.children[0].textContent = "Agenda da " + p.nome;
+    b.children[1].textContent = "Atende: " + diasAbertosTexto(p.diasFechados || DIAS_FECHADOS);
+    b.onclick = function(){
+      sel.prof = p;
+      marcar(box, b);
+      revalidar();
       atualizar();
     };
     box.appendChild(b);
@@ -132,7 +186,7 @@ function desenharCalendario(){
     var b = document.createElement("button");
     b.type="button"; b.className="dia"; b.textContent=d;
     var passado = data < hoje;
-    var fechado = DIAS_FECHADOS.indexOf(data.getDay()) > -1;
+    var fechado = diasFechadosAtual().indexOf(data.getDay()) > -1;
     if(passado || fechado) b.disabled = true;
     if(data.getTime()===hoje.getTime()) b.classList.add("hoje");
     if(sel.dia && data.getTime()===sel.dia.getTime()) b.classList.add("on");
@@ -146,11 +200,12 @@ function desenharHoras(){
   if(!sel.dia){ box.innerHTML = '<div class="vazio">Selecione um dia no calendário.</div>'; return; }
   var agora = new Date();
   var ehHoje = sel.dia.getTime()===hoje.getTime();
-  for(var m = inicioDe(sel.unidade)*60; m < fimDe(sel.unidade)*60; m += INTERVALO_MIN){
+  for(var m = inicioAtual()*60; m < fimAtual()*60; m += INTERVALO_MIN){
     var txt = pad(Math.floor(m/60)) + ":" + pad(m%60);
     var b = document.createElement("button");
     b.type="button"; b.className="chip hora"; b.textContent=txt;
     if(ehHoje && m <= agora.getHours()*60 + agora.getMinutes()) b.disabled = true;
+    if(sel.prof && OCUPADOS[chaveSlot(sel.prof.id, sel.dia, txt)]){ b.disabled = true; b.title = "Horário indisponível"; }
     if(sel.hora===txt) b.classList.add("on");
     (function(t){ b.onclick = function(){ sel.hora = t; desenharHoras(); atualizar(); }; })(txt);
     box.appendChild(b);
@@ -163,7 +218,7 @@ function dataTexto(d){
 
 function atualizar(){
   var nome = $("nome").value.trim();
-  var pronto = sel.unidade && sel.servicos.length > 0 && sel.dia && sel.hora;
+  var pronto = sel.unidade && sel.prof && sel.servicos.length > 0 && sel.dia && sel.hora;
   var zap = $("zap");
   var uTxt = sel.unidade ? unidadeTexto(sel.unidade) : "";
 
@@ -172,16 +227,22 @@ function atualizar(){
   var totalTxt = (algumMin ? "a partir de " : "") + reais(total);
 
   if(!pronto){
-    $("resumo").textContent = sel.servicos.length
-      ? "Selecionado: " + sel.servicos.length + " serviço(s) — " + totalTxt + ". Falta escolher " + (sel.unidade ? "" : "o salão, ") + "o dia e o horário."
-      : "Selecione salão, serviços, dia e horário para ver o resumo.";
+    var falta = [];
+    if(!sel.unidade) falta.push("o salão");
+    if(!sel.prof) falta.push("a agenda");
+    if(!sel.servicos.length) falta.push("os serviços");
+    if(!sel.dia) falta.push("o dia");
+    if(!sel.hora) falta.push("o horário");
+    $("resumo").textContent = falta.length === 5
+      ? "Selecione salão, agenda, serviços, dia e horário para ver o resumo."
+      : (sel.servicos.length ? "Selecionado: " + sel.servicos.length + " serviço(s) — " + totalTxt + ". " : "") + "Falta escolher " + falta.join(", ") + ".";
     zap.setAttribute("aria-disabled","true"); $("zapIr").href = "#"; return;
   }
 
   var linhasHtml = sel.servicos.map(function(s){
     return "• " + s.nome + " — " + precoTexto(s);
   }).join("<br>");
-  $("resumo").innerHTML = "<b>" + uTxt + "</b><br>" + linhasHtml +
+  $("resumo").innerHTML = "<b>" + uTxt + "</b><br>Agenda da " + sel.prof.nome + "<br>" + linhasHtml +
     "<br><b>Total estimado: " + totalTxt + "</b><br>" +
     dataTexto(sel.dia) + " às <b>" + sel.hora + "</b>";
 
@@ -191,6 +252,7 @@ function atualizar(){
   var msg = "Olá, " + NOME_SALAO + "! Gostaria de agendar um horário.\n\n" +
     (nome ? "Nome: " + nome + "\n" : "") +
     "Salão: " + uTxt + "\n" +
+    "Agenda: " + sel.prof.nome + "\n" +
     "Serviços:\n" + linhasMsg + "\n" +
     "Total estimado: " + totalTxt + "\n\n" +
     "Data: " + dataTexto(sel.dia) + "\n" +
@@ -198,6 +260,35 @@ function atualizar(){
   $("zapIr").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(msg);
   $("modalResumo").innerHTML = ($("resumo").innerHTML);
   zap.removeAttribute("aria-disabled");
+}
+
+/* Dados do pedido, guardados para a equipe confirmar (quando o banco de dados está disponível) */
+var ultimoPedidoSalvo = "";
+function dadosDoPedido(){
+  if(!(sel.unidade && sel.prof && sel.servicos.length && sel.dia && sel.hora)) return null;
+  var total = 0, algumMin = false;
+  sel.servicos.forEach(function(s){ total += s.preco; if(s.min) algumMin = true; });
+  var ymd = sel.dia.getFullYear() + "-" + pad(sel.dia.getMonth()+1) + "-" + pad(sel.dia.getDate());
+  return {
+    id: "p" + Date.now() + Math.random().toString(36).slice(2,7),
+    nome: $("nome").value.trim() || "(sem nome)",
+    unidadeId: sel.unidade.id, unidadeNome: sel.unidade.nome,
+    profId: sel.prof.id, profNome: sel.prof.nome,
+    data: ymd, hora: sel.hora,
+    servicos: sel.servicos.map(function(s){ return s.nome + " (" + precoTexto(s) + ")"; }),
+    totalTxt: (algumMin ? "a partir de " : "") + reais(total),
+    status: "pendente", criadoEm: Date.now()
+  };
+}
+function registrarPedidoSePossivel(){
+  try{
+    var d = dadosDoPedido();
+    if(!d || typeof window.registrarPedido !== "function") return;
+    var chave = [d.nome, d.unidadeId, d.profId, d.data, d.hora, d.servicos.join("|")].join("#");
+    if(chave === ultimoPedidoSalvo) return;
+    ultimoPedidoSalvo = chave;
+    window.registrarPedido(d);
+  }catch(e){}
 }
 
 /* Aviso antes de abrir o WhatsApp */
@@ -213,7 +304,7 @@ function fecharModal(){
 $("zap").onclick = abrirModal;
 $("modalVoltar").onclick = fecharModal;
 $("modalFundo").onclick = fecharModal;
-$("zapIr").addEventListener("click", function(){ setTimeout(fecharModal, 300); });
+$("zapIr").addEventListener("click", function(){ registrarPedidoSePossivel(); setTimeout(fecharModal, 300); });
 document.addEventListener("keydown", function(e){ if(e.key==="Escape" && !$("modal").hidden) fecharModal(); });
 
 $("ant").onclick = function(){ mesAtual = new Date(mesAtual.getFullYear(), mesAtual.getMonth()-1, 1); desenharCalendario(); };
@@ -244,4 +335,4 @@ try{
   }
 }catch(e){}
 
-criarTabela(); criarUnidades(); criarServicos(); desenharCalendario(); desenharHoras(); atualizar();
+criarTabela(); criarUnidades(); criarProfissionais(); criarServicos(); desenharCalendario(); desenharHoras(); atualizar();
