@@ -1,9 +1,9 @@
 /* Service worker: deixa o site abrir rápido e funcionar mesmo com internet fraca */
-var VERSAO = "ms-v5";
+var VERSAO = "ms-v7";
 var ARQUIVOS = [
   "./", "./index.html", "./style.css", "./script.js", "./equipe.js", "./firebase-config.js", "./manifest.json",
   "./icones/icone-192.png", "./icones/icone-512.png",
-  "./midia/logo.png", "./midia/cabelo.jpg", "./midia/pes.jpg", "./midia/perfil.jpg",
+  "./midia/logo.png", "./midia/perfil.jpg", "./midia/cabelo.jpg", "./midia/pes.jpg",
   "./midia/poster-video1.jpg", "./midia/poster-video2.jpg"
 ];
 

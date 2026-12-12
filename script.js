@@ -23,29 +23,37 @@ var PROFISSIONAIS = [
 // Tabela de preços. "min: true" = "a partir de"
 var CATEGORIAS = [
   { nome: "Cabelo e Manicure", itens: [
-    { nome: "Escova",                    preco: 30,  min: true },
-    { nome: "Corte",                     preco: 45 },
-    { nome: "Pé",                        preco: 35 },
-    { nome: "Pé e Mão (Casadinho)",      preco: 55 },
-    { nome: "Botox Capilar",             preco: 110, min: true },
+    { nome: "Escova",                    preco: 35,  min: true },
+    { nome: "Corte",                     preco: 40 },
+    { nome: "Pé",                        preco: 40 },
+    { nome: "Pé e Mão (Casadinho)",      preco: 65 },
+    { nome: "Esmaltação em Gel",         preco: 100 },
+    { nome: "Botox Capilar",             preco: 120, min: true },
     { nome: "Selagem",                   preco: 130, min: true },
     { nome: "Progressiva",               preco: 150, min: true },
-    { nome: "Hidratação",                preco: 35 },
-    { nome: "Nutrição",                  preco: 35 },
-    { nome: "Reconstrução Capilar",      preco: 65,  min: true },
-    { nome: "Cauterização",              preco: 65,  min: true },
+    { nome: "Hidratação",                preco: 45 },
+    { nome: "Nutrição",                  preco: 45 },
+    { nome: "Reconstrução Capilar",      preco: 70,  min: true },
+    { nome: "Cauterização",              preco: 70,  min: true },
     { nome: "Coloração",                 preco: 70,  min: true },
-    { nome: "Luzes e Mechas",            preco: 200, min: true }
+    { nome: "Luzes e Mechas",            preco: 300, min: true }
   ]},
   { nome: "Sobrancelhas e Cílios", itens: [
-    { nome: "Design",                          preco: 25 },
-    { nome: "Design com Henna",                preco: 40 },
-    { nome: "Micropigmentação Fio a Fio",      preco: 300 },
+    { nome: "Design",                          preco: 30 },
+    { nome: "Design com Henna",                preco: 45 },
+    { nome: "Micropigmentação Fio a Fio",      preco: 250 },
     { nome: "Extensão de Cílios",              preco: 100, min: true }
   ]},
+  { nome: "Massagem", itens: [
+    { nome: "Massagem com Drenagem", preco: 150 },
+    { nome: "Massagem Relaxante",    preco: 130 }
+  ]},
+  { nome: "Depilação a Laser", itens: [
+    { nome: "Depilação a Laser", preco: 0, breve: true }
+  ]},
   { nome: "Depilação", itens: [
-    { nome: "Depilação Buço",   preco: 25 },
-    { nome: "Depilação Axilas", preco: 40 }
+    { nome: "Depilação Buço",   preco: 30 },
+    { nome: "Depilação Axilas", preco: 50 }
   ]}
 ];
 // true = mostra "a partir de" em todos os preços. Troque para false para usar só os marcados com min: true acima.
@@ -61,7 +69,7 @@ var DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feir
 var $ = function(id){return document.getElementById(id)};
 var pad = function(n){return (n<10?"0":"")+n};
 var reais = function(v){return "R$ " + v.toFixed(2).replace(".", ",")};
-var precoTexto = function(s){return (s.min ? "a partir de " : "") + reais(s.preco)};
+var precoTexto = function(s){if(s.breve) return "Em breve"; return (s.min ? "a partir de " : "") + reais(s.preco)};
 
 /* Horários confirmados pela equipe (preenchido pelo equipe.js). Chave: agenda + dia + hora */
 var OCUPADOS = {};
@@ -157,6 +165,7 @@ function criarServicos(){
       b.innerHTML = '<span class="serv-nome"></span><span class="serv-preco"></span>';
       b.children[0].textContent = s.nome;
       b.children[1].textContent = precoTexto(s);
+      if(s.breve){ b.disabled = true; b.classList.add("breve"); lista.appendChild(b); return; }
       b.onclick = function(){
         var i = sel.servicos.indexOf(s);
         if(i > -1) sel.servicos.splice(i, 1); else sel.servicos.push(s);
@@ -321,7 +330,7 @@ function criarTabela(){
       var l = document.createElement("div"); l.className = "tab-linha";
       var n = document.createElement("span"); n.textContent = s.nome;
       var p = document.createElement("span"); p.className = "tab-preco";
-      p.innerHTML = (s.min ? "<small>a partir de</small> " : "") + reais(s.preco);
+      if(s.breve) p.textContent = "Em breve"; else p.innerHTML = (s.min ? "<small>a partir de</small> " : "") + reais(s.preco);
       l.appendChild(n); l.appendChild(p); c.appendChild(l);
     });
     box.appendChild(c);
