@@ -23,7 +23,7 @@ var FIREBASE_CONFIG = {
   storageBucket: "estudio-marcia-silva.firebasestorage.app",
   messagingSenderId: "792485442380",
   appId: "1:792485442380:web:d4c3a482e7affe5cdf55e9"
-};;
+};
 
 // E-mail que o Firebase usa para o login "usuário". Se a pessoa digitar só
 // o usuário (ex.: estudiomarcia7422), o site completa com este final.
