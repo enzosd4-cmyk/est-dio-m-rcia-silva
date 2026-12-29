@@ -196,3 +196,25 @@ body.modo-equipe > :not(.painel):not(script){display:none!important}
 .serv.breve:hover{border-color:var(--line)}
 .serv.breve .serv-preco{color:var(--gold);font-weight:700}
 .badge-breve{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 10px;border-radius:99px;background:rgba(184,146,74,.18);color:var(--gold);font-family:'Segoe UI',system-ui,sans-serif;font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+
+.p-lucro .cal-head{margin-bottom:4px}
+.p-lucro .cal-head h3{font-size:1rem}
+.p-lucro-valor{font-family:Georgia,serif;font-size:2.2rem;font-weight:600;color:var(--rose);text-align:center;margin:4px 0}
+.p-lucro .pl{text-align:center}
+.p-lucro-nota{font-size:.78rem;margin-top:6px}
+
+.banner-laser{display:block;text-align:center;padding:14px 16px;background:linear-gradient(90deg,var(--rose),var(--gold));color:#fff;text-decoration:none;font-size:.98rem}
+.banner-laser[hidden]{display:none}
+.banner-laser:hover{filter:brightness(1.05)}
+.vit-corpo .link[hidden]{display:none}
+
+/* Agendamento manual */
+.p-novo{width:100%}
+.p-ok{background:rgba(37,211,102,.14);border:1px solid #25d366;border-radius:12px;padding:10px 14px}
+.p-form h3{margin-bottom:10px}
+.p-form .campo select,.p-form .campo input[type=date]{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.p-cat{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin:10px 0 4px}
+.p-srv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 10px}
+.p-chk{display:flex;align-items:center;gap:8px;font-size:.9rem;padding:4px 0;color:var(--ink)}
+.p-chk input{width:18px;height:18px;flex:none}
+.b-manual{background:rgba(192,88,122,.15);color:var(--rose)}

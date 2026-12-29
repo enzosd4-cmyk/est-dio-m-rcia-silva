@@ -50,6 +50,9 @@ Publique a pasta inteira no Netlify (ou GitHub Pages), como já combinamos.
 - A equipe abre **Equipe** no menu, entra com usuário e senha e escolhe o nome.
 - **Confirmar horário** deixa o horário indisponível no calendário para todas as clientes.
 - Se a cliente desistir: **Cancelar e liberar horário**.
+- **Agendamento manual:** no painel, botão **+ Novo agendamento manual** para marcar uma cliente que chamou no WhatsApp ou foi ao salão. O horário já entra como confirmado e fica indisponível no site.
+
+> Sempre que o arquivo `firestore.rules` mudar, cole o conteúdo de novo em Firestore → Regras → Publicar.
 
 ## Observações
 - O login da equipe é protegido pelo Firebase, não só pela tela do site.

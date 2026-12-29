@@ -16,7 +16,9 @@
   var pronto = false, falhou = false;
   var usuarioAuth = null, pedidos = [], desligarPedidos = null;
   var filtroStatus = "pendente", filtroAgenda = "todas";
+  var mesLucro = new Date(); mesLucro = new Date(mesLucro.getFullYear(), mesLucro.getMonth(), 1);
   var mensagem = "", ocupado = false, erroLogin = "", entrando = false;
+  var aviso_ok = "", mostrarForm = false, formBox = null;
 
   var ROTULO = { pendente: "Pendente", confirmado: "Confirmado", recusado: "Recusado", cancelado: "Cancelado" };
   var DURACOES = [[30,"30 min"],[60,"1 hora"],[90,"1h30"],[120,"2 horas"],[180,"3 horas"],[240,"4 horas"]];
@@ -26,8 +28,7 @@
   var EQUIPE = [
     { id: "enzo",   nome: "Enzo",   agendas: "todas" },
     { id: "marcia", nome: "Márcia", agendas: "todas" },
-    { id: "fran",   nome: "Fran",   agendas: "todas" },
-    { id: "angela", nome: "Ângela", agendas: "todas" }
+    { id: "fran",   nome: "Fran",   agendas: "todas" }
   ];
   var quemSou = null;
   try{ quemSou = sessionStorage.getItem("ms_equipe_nome"); }catch(e){}
@@ -41,6 +42,12 @@
   function parseData(ymd){ var p = ymd.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
   function minutosDe(hhmm){ return parseInt(hhmm.slice(0,2),10)*60 + parseInt(hhmm.slice(3),10); }
   function hhmmDe(min){ return pad(Math.floor(min/60)) + ":" + pad(min%60); }
+  /* Valor do pedido: usa o número salvo; em pedidos antigos, lê o texto "R$ 1.234,00" */
+  function valorDe(p){
+    if(typeof p.total === "number") return p.total;
+    var m = String(p.totalTxt || "").match(/R\$\s*([\d.]+),(\d{2})/);
+    return m ? parseFloat(m[1].replace(/\./g, "") + "." + m[2]) : 0;
+  }
   function pessoaAtual(){
     for(var i=0;i<EQUIPE.length;i++) if(EQUIPE[i].id === quemSou) return EQUIPE[i];
     return null;
@@ -206,7 +213,8 @@
     topo.appendChild(el("b", null, dataTexto(parseData(p.data)) + " · " + p.hora));
     topo.appendChild(el("span", "badge b-" + p.status, ROTULO[p.status] || p.status));
     c.appendChild(topo);
-    c.appendChild(el("div", "pl", "Cliente: " + p.nome));
+    c.appendChild(el("div", "pl", "Cliente: " + p.nome + (p.telefone ? " · " + p.telefone : "")));
+    if(p.origem === "manual") topo.appendChild(el("span", "badge b-manual", "Manual"));
     c.appendChild(el("div", "pl", p.unidadeNome + " · Agenda da " + p.profNome));
     c.appendChild(el("div", "pl", (p.servicos || []).join(", ")));
     c.appendChild(el("div", "pl", "Total estimado: " + p.totalTxt));
@@ -233,6 +241,168 @@
       acoes2.appendChild(cn); c.appendChild(acoes2);
     }
     return c;
+  }
+
+  /* Lucro estimado do mês: soma dos serviços dos pedidos confirmados com data no mês escolhido */
+  function dinheiro(v){
+    try{ return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\u00a0/g, " "); }
+    catch(e){ return reais(v); }
+  }
+  function cartaoLucro(agenda){
+    var ano = mesLucro.getFullYear(), mes = mesLucro.getMonth();
+    var doMes = pedidos.filter(function(p){
+      if(agenda && p.profId !== agenda) return false;
+      var d = parseData(p.data);
+      return d.getFullYear() === ano && d.getMonth() === mes;
+    });
+    var conf = doMes.filter(function(p){ return p.status === "confirmado"; });
+    var pend = doMes.filter(function(p){ return p.status === "pendente"; });
+    var soma = function(l){ return l.reduce(function(t,p){ return t + valorDe(p); }, 0); };
+
+    var c = el("div", "card p-lucro");
+    var cab = el("div", "cal-head");
+    var ant = el("button", "nav", "‹"); ant.type = "button"; ant.setAttribute("aria-label", "Mês anterior");
+    ant.onclick = function(){ mesLucro = new Date(ano, mes-1, 1); renderizar(); };
+    var prox = el("button", "nav", "›"); prox.type = "button"; prox.setAttribute("aria-label", "Próximo mês");
+    prox.onclick = function(){ mesLucro = new Date(ano, mes+1, 1); renderizar(); };
+    cab.appendChild(ant);
+    cab.appendChild(el("h3", null, "Lucro estimado · " + MESES[mes] + " " + ano));
+    cab.appendChild(prox);
+    c.appendChild(cab);
+    c.appendChild(el("div", "p-lucro-valor", dinheiro(soma(conf))));
+    c.appendChild(el("div", "pl mut", conf.length + (conf.length === 1 ? " atendimento confirmado" : " atendimentos confirmados")));
+    if(pend.length) c.appendChild(el("div", "pl", "A confirmar (pendentes): " + dinheiro(soma(pend)) + " em " + pend.length + (pend.length === 1 ? " pedido" : " pedidos")));
+    if(!agenda){
+      PROFISSIONAIS.forEach(function(pr){
+        var l = conf.filter(function(p){ return p.profId === pr.id; });
+        c.appendChild(el("div", "pl", "Agenda da " + pr.nome + ": " + dinheiro(soma(l)) + " (" + l.length + ")"));
+      });
+    }
+    c.appendChild(el("div", "pl mut p-lucro-nota", "Soma dos serviços confirmados no mês, pelos preços da tabela (\"a partir de\"). Não desconta custos nem comissões."));
+    return c;
+  }
+
+  /* ---------- Agendamento manual (feito pela equipe) ---------- */
+  function lerValor(txt){
+    var t = String(txt || "").replace(/[^\d,.-]/g, "");
+    if(t.indexOf(",") > -1) t = t.replace(/\./g, "").replace(",", ".");
+    var n = parseFloat(t);
+    return isNaN(n) ? 0 : n;
+  }
+  function construirForm(){
+    var f = el("div", "card p-form");
+    f.appendChild(el("h3", null, "Novo agendamento manual"));
+    var st = { servicos: [], valorEditado: false };
+
+    function campo(rotulo, input){
+      var c = el("div", "campo"); c.appendChild(el("label", null, rotulo)); c.appendChild(input); f.appendChild(c); return input;
+    }
+    var nome = campo("Nome da cliente", el("input")); nome.placeholder = "Ex.: Maria Silva";
+    var tel = campo("WhatsApp da cliente (opcional)", el("input")); tel.placeholder = "(11) 90000-0000"; tel.inputMode = "tel";
+
+    var selU = el("select"); UNIDADES.forEach(function(u, i){ var o = el("option", null, u.nome); o.value = i; selU.appendChild(o); });
+    campo("Salão", selU);
+    var selP = el("select"); PROFISSIONAIS.forEach(function(p, i){ var o = el("option", null, "Agenda da " + p.nome); o.value = i; selP.appendChild(o); });
+    campo("Agenda", selP);
+
+    var data = el("input"); data.type = "date";
+    campo("Data", data);
+    var selH = el("select"); campo("Horário", selH);
+    function montarHoras(){
+      var u = UNIDADES[parseInt(selU.value,10)], atual = selH.value;
+      selH.textContent = "";
+      var passo = (typeof INTERVALO_MIN !== "undefined") ? INTERVALO_MIN : 30;
+      for(var m = inicioDe(u)*60; m < fimDe(u)*60; m += passo){
+        var o = el("option", null, hhmmDe(m)); o.value = hhmmDe(m); selH.appendChild(o);
+      }
+      if(atual) selH.value = atual;
+    }
+    montarHoras(); selU.onchange = montarHoras;
+
+    var selD = el("select");
+    DURACOES.forEach(function(d){ var o = el("option", null, d[1]); o.value = d[0]; if(d[0] === 60) o.selected = true; selD.appendChild(o); });
+    campo("Duração (bloqueia a agenda)", selD);
+
+    // serviços
+    var valor = el("input"); valor.inputMode = "decimal"; valor.placeholder = "0,00";
+    function recalcular(){
+      var t = textoTotal(st.servicos);
+      if(!st.valorEditado) valor.value = t.total ? String(t.total).replace(".", ",") : "";
+      resumoSrv.textContent = st.servicos.length ? st.servicos.length + " serviço(s) · tabela: " + t.txt : "Nenhum serviço selecionado.";
+    }
+    var sv = el("div", "campo"); sv.appendChild(el("label", null, "Serviços"));
+    var resumoSrv = el("div", "pl mut", "Nenhum serviço selecionado.");
+    CATEGORIAS.forEach(function(cat){
+      var itens = cat.itens.filter(function(s){ return !emBreve(s); });
+      if(!itens.length) return;
+      sv.appendChild(el("div", "p-cat", cat.nome));
+      var g = el("div", "p-srv");
+      itens.forEach(function(s){
+        var l = el("label", "p-chk");
+        var cb = el("input"); cb.type = "checkbox";
+        cb.onchange = function(){
+          var i = st.servicos.indexOf(s);
+          if(cb.checked && i < 0) st.servicos.push(s);
+          if(!cb.checked && i > -1) st.servicos.splice(i, 1);
+          recalcular();
+        };
+        l.appendChild(cb); l.appendChild(el("span", null, s.nome + " · " + precoTexto(s)));
+        g.appendChild(l);
+      });
+      sv.appendChild(g);
+    });
+    sv.appendChild(resumoSrv); f.appendChild(sv);
+
+    campo("Valor cobrado (R$) — entra no lucro estimado", valor);
+    valor.oninput = function(){ st.valorEditado = true; };
+
+    var erro = el("div", "p-erro"); erro.hidden = true; f.appendChild(erro);
+    var acoes = el("div", "pacoes");
+    var salvar = el("button", "pbtn pbtn-ok", "Salvar agendamento"); salvar.type = "button";
+    var cancelarB = el("button", "pbtn pbtn-no", "Fechar"); cancelarB.type = "button";
+    acoes.appendChild(salvar); acoes.appendChild(cancelarB); f.appendChild(acoes);
+
+    function falha(t){ erro.textContent = t; erro.hidden = false; }
+    cancelarB.onclick = function(){ mostrarForm = false; renderizar(); };
+    salvar.onclick = async function(){
+      erro.hidden = true;
+      if(ocupado) return;
+      var nomeC = nome.value.trim();
+      if(!nomeC) return falha("Digite o nome da cliente.");
+      if(!data.value) return falha("Escolha a data.");
+      if(!st.servicos.length) return falha("Marque pelo menos um serviço.");
+      var u = UNIDADES[parseInt(selU.value,10)], pr = PROFISSIONAIS[parseInt(selP.value,10)];
+      var minutos = parseInt(selD.value,10);
+      var total = lerValor(valor.value);
+      var p = {
+        id: "m" + Date.now() + Math.random().toString(36).slice(2,7),
+        nome: nomeC, telefone: tel.value.trim(),
+        unidadeId: u.id, unidadeNome: u.nome, profId: pr.id, profNome: pr.nome,
+        data: data.value, hora: selH.value,
+        servicos: st.servicos.map(function(s){ return s.nome + " (" + precoTexto(s) + ")"; }),
+        total: total, totalTxt: reais(total),
+        status: "confirmado", origem: "manual", minutos: minutos,
+        confirmadoPor: pessoaAtual() ? pessoaAtual().nome : "equipe", confirmadoEm: Date.now(), criadoEm: Date.now()
+      };
+      var lista = chavesDoPedido(p, minutos);
+      for(var i=0;i<lista.length;i++){
+        if(OCUPADOS[lista[i].chave]) return falha("O horário " + lista[i].hora + " já está ocupado na agenda da " + pr.nome + ".");
+      }
+      p.chaves = lista.map(function(x){ return x.chave; });
+      ocupado = true; salvar.disabled = true;
+      try{
+        var lote = db.batch();
+        lista.forEach(function(x){
+          lote.set(db.collection("confirmados").doc(x.chave), { chave: x.chave, profId: p.profId, unidadeId: p.unidadeId, data: p.data, hora: x.hora, pedidoId: p.id });
+        });
+        lote.set(db.collection("pedidos").doc(p.id), p);
+        await lote.commit();
+        aviso_ok = "Agendamento de " + nomeC + " salvo: " + dataTexto(parseData(p.data)) + " às " + p.hora + ".";
+        mostrarForm = false; formBox = null; filtroStatus = "confirmado";
+      }catch(e){ falha("Não foi possível salvar agora. Tente de novo."); }
+      ocupado = false; salvar.disabled = false; renderizar();
+    };
+    return f;
   }
 
   function renderizar(){
@@ -271,6 +441,18 @@
       agenda = pessoa.agendas[0];
       var nomeAg = ""; PROFISSIONAIS.forEach(function(pr){ if(pr.id === agenda) nomeAg = pr.nome; });
       raiz.appendChild(el("p", null, "Sua agenda: " + nomeAg));
+    }
+
+    raiz.appendChild(cartaoLucro(agenda));
+
+    if(aviso_ok) raiz.appendChild(el("div", "p-ok", aviso_ok));
+    if(mostrarForm){
+      if(!formBox) formBox = construirForm();
+      raiz.appendChild(formBox);
+    }else{
+      var nb = el("button", "pbtn pbtn-ok p-novo", "+ Novo agendamento manual"); nb.type = "button";
+      nb.onclick = function(){ aviso_ok = ""; mostrarForm = true; renderizar(); };
+      raiz.appendChild(nb);
     }
 
     var fs = el("div", "chips p-filtros");

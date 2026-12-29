@@ -49,13 +49,15 @@ var CATEGORIAS = [
     { nome: "Massagem Relaxante",    preco: 130 }
   ]},
   { nome: "Depilação a Laser", itens: [
-    { nome: "Depilação a Laser", preco: 0, breve: true }
+    { nome: "Depilação a Laser", preco: 0, consultar: true, dias: ["2026-12-13"] }   // dia especial: só nas datas de "dias" (valor a combinar)
   ]},
   { nome: "Depilação", itens: [
     { nome: "Depilação Buço",   preco: 30 },
     { nome: "Depilação Axilas", preco: 50 }
   ]}
 ];
+// Serviço com "dias" só pode ser agendado nessas datas (AAAA-MM-DD), mesmo que o salão normalmente esteja fechado.
+// Depois que a última data passa, ele volta a aparecer como "Em breve". "consultar: true" = valor a combinar.
 // true = mostra "a partir de" em todos os preços. Troque para false para usar só os marcados com min: true acima.
 var TODOS_A_PARTIR = true;
 if(TODOS_A_PARTIR){ CATEGORIAS.forEach(function(c){ c.itens.forEach(function(i){ i.min = true; }); }); }
@@ -69,7 +71,28 @@ var DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feir
 var $ = function(id){return document.getElementById(id)};
 var pad = function(n){return (n<10?"0":"")+n};
 var reais = function(v){return "R$ " + v.toFixed(2).replace(".", ",")};
-var precoTexto = function(s){if(s.breve) return "Em breve"; return (s.min ? "a partir de " : "") + reais(s.preco)};
+var ymdDe = function(d){return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate())};
+var ultimoDia = function(s){return s.dias[s.dias.length-1]};
+var emBreve = function(s){return !!s.breve || (!!s.dias && ultimoDia(s) < ymdDe(hoje))};
+var precoTexto = function(s){
+  if(emBreve(s)) return "Em breve";
+  if(s.consultar) return "valor a combinar";
+  return (s.min ? "a partir de " : "") + reais(s.preco);
+};
+function textoTotal(lista){
+  var total = 0, algumMin = false, pagos = 0;
+  lista.forEach(function(s){ if(!s.consultar){ total += s.preco; pagos++; if(s.min) algumMin = true; } });
+  return { total: total, txt: pagos ? (algumMin ? "a partir de " : "") + reais(total) : "valor a combinar" };
+}
+function servicoEspecial(){
+  for(var i=0;i<sel.servicos.length;i++) if(sel.servicos[i].dias) return sel.servicos[i];
+  return null;
+}
+function diaValido(d){
+  var esp = servicoEspecial();
+  if(esp) return esp.dias.indexOf(ymdDe(d)) > -1;
+  return diasFechadosAtual().indexOf(d.getDay()) < 0;
+}
 
 /* Horários confirmados pela equipe (preenchido pelo equipe.js). Chave: agenda + dia + hora */
 var OCUPADOS = {};
@@ -123,7 +146,7 @@ function marcar(box, b){
 
 /* Depois de trocar salão ou agenda: confere se o dia e o horário escolhidos ainda são válidos */
 function revalidar(){
-  if(sel.dia && diasFechadosAtual().indexOf(sel.dia.getDay()) > -1){ sel.dia = null; sel.hora = null; }
+  if(sel.dia && !diaValido(sel.dia)){ sel.dia = null; sel.hora = null; }
   if(sel.hora){
     var mh = parseInt(sel.hora.slice(0,2),10)*60 + parseInt(sel.hora.slice(3),10);
     if(mh < inicioAtual()*60 || mh >= fimAtual()*60) sel.hora = null;
@@ -165,13 +188,35 @@ function criarServicos(){
       b.innerHTML = '<span class="serv-nome"></span><span class="serv-preco"></span>';
       b.children[0].textContent = s.nome;
       b.children[1].textContent = precoTexto(s);
-      if(s.breve){ b.disabled = true; b.classList.add("breve"); lista.appendChild(b); return; }
+      s._btn = b;
+      if(emBreve(s)){ b.disabled = true; b.classList.add("breve"); lista.appendChild(b); return; }
+      if(s.dias) b.children[0].textContent = s.nome + " (dia " + s.dias.map(function(x){ return x.slice(8) + "/" + x.slice(5,7); }).join(", ") + ")";
       b.onclick = function(){
         var i = sel.servicos.indexOf(s);
-        if(i > -1) sel.servicos.splice(i, 1); else sel.servicos.push(s);
-        var on = sel.servicos.indexOf(s) > -1;
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", on ? "true" : "false");
+        if(i > -1) sel.servicos.splice(i, 1);
+        else{
+          // dia especial não se mistura com os outros serviços
+          sel.servicos = sel.servicos.filter(function(x){ return s.dias ? false : !x.dias; });
+          sel.servicos.push(s);
+        }
+        CATEGORIAS.forEach(function(c){ c.itens.forEach(function(x){
+          if(!x._btn) return;
+          var on = sel.servicos.indexOf(x) > -1;
+          x._btn.classList.toggle("on", on);
+          x._btn.setAttribute("aria-pressed", on ? "true" : "false");
+        }); });
+        var esp = servicoEspecial();
+        if(esp){
+          // vai direto para o mês e o dia do evento
+          var alvo = esp.dias.filter(function(x){ return x >= ymdDe(hoje); })[0];
+          if(alvo){
+            var p = alvo.split("-");
+            mesAtual = new Date(+p[0], +p[1]-1, 1);
+            var dt = new Date(+p[0], +p[1]-1, +p[2]);
+            if(!sel.dia || ymdDe(sel.dia) !== alvo){ sel.dia = dt; sel.hora = null; }
+          }
+        }
+        revalidar();
         atualizar();
       };
       lista.appendChild(b);
@@ -195,8 +240,7 @@ function desenharCalendario(){
     var b = document.createElement("button");
     b.type="button"; b.className="dia"; b.textContent=d;
     var passado = data < hoje;
-    var fechado = diasFechadosAtual().indexOf(data.getDay()) > -1;
-    if(passado || fechado) b.disabled = true;
+    if(passado || !diaValido(data)) b.disabled = true;
     if(data.getTime()===hoje.getTime()) b.classList.add("hoje");
     if(sel.dia && data.getTime()===sel.dia.getTime()) b.classList.add("on");
     (function(dt){ b.onclick = function(){ sel.dia = dt; sel.hora = null; desenharCalendario(); desenharHoras(); atualizar(); }; })(data);
@@ -231,9 +275,7 @@ function atualizar(){
   var zap = $("zap");
   var uTxt = sel.unidade ? unidadeTexto(sel.unidade) : "";
 
-  var total = 0, algumMin = false;
-  sel.servicos.forEach(function(s){ total += s.preco; if(s.min) algumMin = true; });
-  var totalTxt = (algumMin ? "a partir de " : "") + reais(total);
+  var totalTxt = textoTotal(sel.servicos).txt;
 
   if(!pronto){
     var falta = [];
@@ -275,9 +317,8 @@ function atualizar(){
 var ultimoPedidoSalvo = "";
 function dadosDoPedido(){
   if(!(sel.unidade && sel.prof && sel.servicos.length && sel.dia && sel.hora)) return null;
-  var total = 0, algumMin = false;
-  sel.servicos.forEach(function(s){ total += s.preco; if(s.min) algumMin = true; });
-  var ymd = sel.dia.getFullYear() + "-" + pad(sel.dia.getMonth()+1) + "-" + pad(sel.dia.getDate());
+  var tt = textoTotal(sel.servicos);
+  var ymd = ymdDe(sel.dia);
   return {
     id: "p" + Date.now() + Math.random().toString(36).slice(2,7),
     nome: $("nome").value.trim() || "(sem nome)",
@@ -285,7 +326,8 @@ function dadosDoPedido(){
     profId: sel.prof.id, profNome: sel.prof.nome,
     data: ymd, hora: sel.hora,
     servicos: sel.servicos.map(function(s){ return s.nome + " (" + precoTexto(s) + ")"; }),
-    totalTxt: (algumMin ? "a partir de " : "") + reais(total),
+    total: tt.total,
+    totalTxt: tt.txt,
     status: "pendente", criadoEm: Date.now()
   };
 }
@@ -330,7 +372,7 @@ function criarTabela(){
       var l = document.createElement("div"); l.className = "tab-linha";
       var n = document.createElement("span"); n.textContent = s.nome;
       var p = document.createElement("span"); p.className = "tab-preco";
-      if(s.breve) p.textContent = "Em breve"; else p.innerHTML = (s.min ? "<small>a partir de</small> " : "") + reais(s.preco);
+      if(emBreve(s)) p.textContent = "Em breve"; else if(s.consultar) p.innerHTML = "<small>dia " + s.dias.map(function(x){ return x.slice(8) + "/" + x.slice(5,7); }).join(", ") + " · valor a combinar</small>"; else p.innerHTML = (s.min ? "<small>a partir de</small> " : "") + reais(s.preco);
       l.appendChild(n); l.appendChild(p); c.appendChild(l);
     });
     box.appendChild(c);
@@ -344,4 +386,16 @@ try{
   }
 }catch(e){}
 
-criarTabela(); criarUnidades(); criarProfissionais(); criarServicos(); desenharCalendario(); desenharHoras(); atualizar();
+/* Depois que o dia especial da laser passa, o site volta a mostrar "Em breve" */
+function ajustarLaser(){
+  var s = null;
+  CATEGORIAS.forEach(function(c){ c.itens.forEach(function(i){ if(i.dias) s = i; }); });
+  if(!s || !emBreve(s)) return;
+  var b = $("laserBadge"), t = $("laserTexto"), l = $("laserLink"), bn = $("bannerLaser");
+  if(b) b.textContent = "Em breve";
+  if(t) t.textContent = "Pele lisa por muito mais tempo. Novidade chegando ao estúdio. Fique de olho no nosso Instagram!";
+  if(l) l.hidden = true;
+  if(bn) bn.hidden = true;
+}
+
+criarTabela(); criarUnidades(); criarProfissionais(); criarServicos(); desenharCalendario(); desenharHoras(); atualizar(); ajustarLaser();
